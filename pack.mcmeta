@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "No Mob Camping — убирает враждебных мобов при выходе, входе и смерти",
+    "min_format": 121,
+    "max_format": 121
+  }
+}
