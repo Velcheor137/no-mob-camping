@@ -15,4 +15,4 @@ jobs:
         run: |
           archive="NoMobCamping-${GITHUB_REF_NAME#v}.zip"
           zip -r "$archive" pack.mcmeta data
-          gh release create "$GITHUB_REF_NAME" "$archive" --title "No Mob Camping ${GITHUB_REF_NAME#v}" --notes "Датапак для Minecraft Java 26.3: убирает враждебных мобов вокруг игрока при выходе, входе и смерти. Положите архив, не распаковывая, в папку datapacks мира и выполните /reload."
+          gh release create "$GITHUB_REF_NAME" "$archive" --title "No Mob Camping ${GITHUB_REF_NAME#v}" --notes "Датапак для Minecraft Java 26.3–26.4.1: убирает враждебных мобов вокруг игрока при выходе и смерти. Положите архив, не распаковывая, в папку datapacks мира и выполните /reload."

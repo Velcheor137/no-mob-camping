@@ -10,7 +10,5 @@ execute if score #hold qr_wait matches 1.. run function quiet_relog:hold
 execute if score #count qr_seen matches 0 run return 0
 
 execute as @a[scores={qr_dead=1..}] run function quiet_relog:death
-execute as @a[scores={qr_wait=1..}] at @s run function quiet_relog:retry
-execute as @a[scores={qr_follow=1..}] at @s run function quiet_relog:follow
 scoreboard players add #clock qr_uid 1
 execute if score #clock qr_uid matches 10.. run function quiet_relog:sample

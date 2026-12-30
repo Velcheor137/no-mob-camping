@@ -1,5 +1,5 @@
 // Интеграционные тесты No Mob Camping на настоящем сервере. Запуск описан в README.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import net from 'node:net';
@@ -10,6 +10,8 @@ if (!pack) { console.error('node tests/run.mjs <папка сервера> <да
 if (!existsSync(join(serverDir, 'eula.txt'))) { console.error('Примите EULA: создайте eula.txt с eula=true'); process.exit(2); }
 const PORT = 25599, RCON = 25598;
 const packets = JSON.parse(readFileSync(join(serverDir, 'reports', 'packets.json')));
+const entities = JSON.parse(readFileSync(join(serverDir, 'reports', 'registries.json')))['minecraft:entity_type'].entries;
+const version = JSON.parse(execFileSync('unzip', ['-p', join(serverDir, 'server.jar'), 'version.json']));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- сервер ----------
@@ -105,9 +107,10 @@ simulation-distance=5
 pause-when-empty-seconds=0
 max-tick-time=-1
 `);
-const A = new Client('Alpha', PORT, packets);
-const B = new Client('Bravo', PORT, packets);
+const A = new Client('Alpha', PORT, packets, version.protocol_version);
+const B = new Client('Bravo', PORT, packets, version.protocol_version);
 
+console.log('Сервер ' + version.id);
 try {
   await start();
   for (const rule of ['spawn_mobs false', 'advance_time false', 'mob_griefing false']) await cmd('gamerule ' + rule);
@@ -139,9 +142,7 @@ try {
     await tp(A, 0); await tp(B, FAR); await sleep(700); await leave(A);
     await tp(B, 0); await sleep(700); await spawnMobs(); await tp(B, FAR); await sleep(600);
     await join_(A);
-    eq('мобы убраны', await alive(), 0);
-    await sleep(1000); await spawnMobs(); await sleep(1500);
-    eq('мобы, пришедшие позже, остаются', await alive(), 5);
+    eq('вход ничего не чистит', await alive(), 5);
     await cmd('reload'); await sleep(1500);
     eq('/reload ничего не чистит', await alive(), 5);
     await purge();
@@ -163,8 +164,8 @@ try {
       A.respawn(); await sleep(1000);
       await tp(B, 0, dim); await sleep(1000); await spawnMobs(dim, 0, mob); await tp(B, FAR, dim); await sleep(400);
       await tp(A, 0, dim); await sleep(2500);
-      eq('возврат к месту смерти: мобы убраны', await alive(dim), 0);
-      await spawnMobs(dim, 0, mob); await leave(A);
+      eq('возврат к месту смерти ничего не чистит', await alive(dim), 5);
+      await leave(A);
       eq('выход: мобы убраны', await count(dim), 0);
       eq('удерживаемый чанк отпущен', await forced(dim), false);
       await purge(); await tp(B, FAR, dim); await join_(A);
@@ -188,15 +189,18 @@ try {
       name: 'zombie 5 -60 5 {CustomName:"x",', persistent: 'zombie 5 -60 5 {PersistenceRequired:1b,', noai: 'zombie 5 -60 5 {NoAI:1b,',
       invulnerable: 'zombie 5 -60 5 {Invulnerable:1b,', leash: 'zombie -7 -60 -7 {leash:[I;-7,-59,-9],', cure: 'zombie_villager 3 -60 -7 {ConversionTime:4000,',
       trader: 'zombie_villager 4 -60 -9 {Xp:10,', wither: 'wither 9 -60 -9 {Invul:2000,', evoker: 'vindicator -9 -60 9 {',
+      far: 'zombie 27 -60 0 {',
     };
     await cmd('setblock -7 -59 -9 oak_fence');
     for (const [tag, nbt] of Object.entries(kept)) await cmd(`summon ${nbt}Tags:["${tag}"]}`);
     await cmd('summon zombie 5 -60 5 {Tags:["tagged","qr_keep"]}');
     await cmd('summon oak_boat 7 -60 7 {Passengers:[{id:"minecraft:zombie",Tags:["boat"]}]}');
-    for (const mob of ['zombie_villager', 'parched', 'creeper']) await cmd(`summon ${mob} 6 -60 -9 {Tags:["${mob}"]}`);
+    await cmd('summon zombie 21 -60 0 {Tags:["near"]}');
+    const removed = ['zombie_villager', 'parched', 'creeper', 'frostbite'].filter((mob) => entities['minecraft:' + mob]);
+    for (const mob of removed) await cmd(`summon ${mob} 6 -60 -9 {Tags:["${mob}"]}`);
     await sleep(200); await cmd('kill Alpha'); await sleep(500);
     for (const tag of [...Object.keys(kept), 'tagged', 'boat']) eq(tag + ' остаётся', await alive('overworld', tag), 1);
-    for (const mob of ['zombie_villager', 'parched', 'creeper']) eq(mob + ' убран', await alive('overworld', mob), 0);
+    for (const mob of [...removed, 'near']) eq(mob + ' убран', await alive('overworld', mob), 0);
     await purge(); await cmd('kill @e[type=!player]'); A.respawn(); await sleep(1500); await purge();
   });
 

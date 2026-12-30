@@ -1,8 +1,6 @@
-// Минимальный клиент протокола Minecraft 26.3 (offline-режим) для тестов датапака
+// Минимальный клиент протокола Minecraft (offline-режим) для тестов датапака
 import net from 'node:net';
 import { createHash } from 'node:crypto';
-
-const PROTOCOL = 777;
 
 const varint = (n) => {
   const out = [];
@@ -24,9 +22,9 @@ class Reader {
 }
 
 export class Client {
-  /** packets — отчёт packets.json генератора данных */
-  constructor(name, port, packets) {
-    Object.assign(this, { name, port, packets, autoRespawn: false });
+  /** packets — отчёт packets.json генератора данных, protocol — номер версии протокола */
+  constructor(name, port, packets, protocol) {
+    Object.assign(this, { name, port, packets, protocol, autoRespawn: false });
     this.names = {};
     for (const state of ['login', 'configuration', 'play']) {
       this.names[state] = Object.fromEntries(Object.entries(packets[state].clientbound).map(([k, v]) => [v.protocol_id, k.slice(10)]));
@@ -45,7 +43,7 @@ export class Client {
       this.onJoined = resolve;
       this.onRefused = reject;
       this.socket = net.connect(this.port, '127.0.0.1', () => {
-        this.send('intention', varint(PROTOCOL), string('localhost'), number('writeUInt16BE', 2, this.port), varint(2));
+        this.send('intention', varint(this.protocol), string('localhost'), number('writeUInt16BE', 2, this.port), varint(2));
         this.state = 'login';
         this.send('hello', string(this.name), createHash('md5').update('OfflinePlayer:' + this.name).digest());
       });
